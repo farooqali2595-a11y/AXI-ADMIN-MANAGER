@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AXI TEAM PREMIUM ADMIN</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:'Arial',sans-serif;
+  background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+  color:white;
+  text-align:center;
+}
+h1{
+  margin:0;padding:25px;
+  background:linear-gradient(to right,#ffd700,#ff69b4);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  font-size:34px;
+  font-weight:bold;
+}
+.section{
+  background:rgba(255,255,255,0.05);
+  padding:20px;
+  margin:20px;
+  border-radius:15px;
+  box-shadow:0 0 30px #ffd700;
+  border:1px solid rgba(255,255,255,0.2);
+}
+input,select{
+  padding:12px;
+  margin:8px;
+  border-radius:10px;
+  border:none;
+  background:rgba(255,255,255,0.1);
+  color:white;
+}
+input::placeholder{color:rgba(255,255,255,0.7);}
+button{
+  padding:12px 20px;
+  margin:8px;
+  border:none;
+  border-radius:10px;
+  background:linear-gradient(45deg,#ffd700,#ff69b4);
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+  transition:0.3s;
+}
+button:hover{
+  background:linear-gradient(45deg,#ffcc00,#ff3399);
+}
+</style>
+</head>
+<body>
+
+<h1>AXI TEAM PREMIUM ADMIN PANEL</h1>
+
+<!-- Login -->
+<div id="login">
+<input id="adminUser" placeholder="Admin Username"><br>
+<input id="adminPass" type="password" placeholder="Admin Password"><br>
+<button onclick="login()">Login</button>
+</div>
+
+<!-- Admin Panel -->
+<div id="panel" style="display:none">
+
+  <!-- Change Admin Password -->
+  <div class="section">
+    <h2>Change Admin Password</h2>
+    <input id="oldPass" type="password" placeholder="Old Password">
+    <input id="newPass" type="password" placeholder="New Password">
+    <button onclick="changePassword()">Change Password</button>
+  </div>
+
+  <!-- Users Management -->
+  <div class="section">
+    <h2>Manage Users</h2>
+    <input id="username" placeholder="Username">
+    <input id="password" placeholder="Password">
+    <button onclick="addUser()">Add User</button>
+    <select id="userList" onchange="loadUserFolders()"></select>
+    <button onclick="editUser()">Edit User</button>
+    <button onclick="removeUser()">Remove User</button>
+  </div>
+
+  <!-- Per-User Folders -->
+  <div class="section">
+    <h2>Manage Folders per User</h2>
+    <input id="folderName" placeholder="Folder Name">
+    <button onclick="addFolder()">Add Folder</button>
+    <select id="folderList"></select>
+    <button onclick="removeFolder()">Remove Folder</button>
+  </div>
+
+  <!-- Buttons Management -->
+  <div class="section">
+    <h2>Manage Buttons</h2>
+    <select id="folderSelect"></select><br>
+    <input id="buttonName" placeholder="Button Name">
+    <input id="buttonLink" placeholder="Button Link">
+    <button onclick="addButton()">Add Button</button>
+    <select id="buttonList"></select>
+    <button onclick="editButton()">Edit Button</button>
+    <button onclick="removeButton()">Remove Button</button>
+  </div>
+
+  <!-- Notifications -->
+  <div class="section">
+    <h2>Send Notification</h2>
+    <input id="notify" placeholder="Message">
+    <button onclick="sendNotification()">Send</button>
+  </div>
+
+</div>
+
+<script>
+// Firebase Config
+const firebaseConfig={databaseURL:"https://methods-c45ca-default-rtdb.firebaseio.com/"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+
+// Custom Admin Credentials
+let adminUsername="Team_AxI";
+let adminPassword="Asadasad@1";
+
+// ---------------- Admin Login ----------------
+function login(){
+  let u=document.getElementById("adminUser").value;
+  let p=document.getElementById("adminPass").value;
+  if(u===adminUsername && p===adminPassword){
+    document.getElementById("login").style.display="none";
+    document.getElementById("panel").style.display="block";
+    loadUsers();
+  } else { alert("Wrong Admin Login"); }
+}
+
+// ---------------- Change Password ----------------
+function changePassword(){
+  let old=document.getElementById("oldPass").value;
+  let newp=document.getElementById("newPass").value;
+  if(old===adminPassword){ adminPassword=newp; alert("Password Changed"); }
+  else{ alert("Old Password Incorrect"); }
+}
+
+// ---------------- Users ----------------
+function loadUsers(){
+  db.ref("users").once("value",snap=>{
+    let list=document.getElementById("userList"); list.innerHTML="";
+    let data=snap.val();
+    for(let k in data){
+      let o=document.createElement("option"); o.value=k; o.text=data[k].username; list.appendChild(o);
+    }
+    loadUserFolders();
+  });
+}
+
+function addUser(){
+  let u=document.getElementById("username").value;
+  let p=document.getElementById("password").value;
+  let id=db.ref("users").push().key;
+  db.ref("users/"+id).set({username:u,password:p,folders:{}});
+  loadUsers();
+}
+
+function editUser(){
+  let key=document.getElementById("userList").value;
+  let u=document.getElementById("username").value;
+  let p=document.getElementById("password").value;
+  db.ref("users/"+key).update({username:u,password:p});
+  loadUsers();
+}
+
+function removeUser(){
+  let key=document.getElementById("userList").value;
+  db.ref("users/"+key).remove();
+  loadUsers();
+}
+
+// ---------------- Folders per User ----------------
+function loadUserFolders(){
+  let userKey=document.getElementById("userList").value;
+  let list=document.getElementById("folderList"); let select=document.getElementById("folderSelect");
+  list.innerHTML=""; select.innerHTML="";
+  if(!userKey) return;
+  db.ref("users/"+userKey+"/folders").once("value",snap=>{
+    let data=snap.val(); if(!data) return;
+    for(let k in data){
+      let o=document.createElement("option"); o.value=k; o.text=data[k].name; list.appendChild(o);
+      let o2=document.createElement("option"); o2.value=k; o2.text=data[k].name; select.appendChild(o2);
+    }
+  });
+}
+
+function addFolder(){
+  let userKey=document.getElementById("userList").value;
+  let name=document.getElementById("folderName").value;
+  if(!userKey) return alert("Select User");
+  let id=db.ref("users/"+userKey+"/folders").push().key;
+  db.ref("users/"+userKey+"/folders/"+id).set({name:name,buttons:{}});
+  loadUserFolders();
+}
+function removeFolder(){
+  let userKey=document.getElementById("userList").value;
+  let folder=document.getElementById("folderList").value;
+  if(!userKey || !folder) return;
+  db.ref("users/"+userKey+"/folders/"+folder).remove();
+  loadUserFolders();
+}
+
+// ---------------- Buttons ----------------
+function addButton(){
+  let userKey=document.getElementById("userList").value;
+  let folder=document.getElementById("folderSelect").value;
+  let name=document.getElementById("buttonName").value;
+  let link=document.getElementById("buttonLink").value;
+  if(!userKey || !folder) return;
+  let id=db.ref("users/"+userKey+"/folders/"+folder+"/buttons").push().key;
+  db.ref("users/"+userKey+"/folders/"+folder+"/buttons/"+id).set({name:name,link:link});
+  loadUserFolders();
+}
+function editButton(){
+  let userKey=document.getElementById("userList").value;
+  let folder=document.getElementById("folderSelect").value;
+  let btn=document.getElementById("buttonList").value;
+  let name=document.getElementById("buttonName").value;
+  let link=document.getElementById("buttonLink").value;
+  if(!userKey || !folder || !btn) return;
+  db.ref("users/"+userKey+"/folders/"+folder+"/buttons/"+btn).update({name:name,link:link});
+}
+function removeButton(){
+  let userKey=document.getElementById("userList").value;
+  let folder=document.getElementById("folderSelect").value;
+  let btn=document.getElementById("buttonList").value;
+  if(!userKey || !folder || !btn) return;
+  db.ref("users/"+userKey+"/folders/"+folder+"/buttons/"+btn).remove();
+}
+
+// ---------------- Notifications ----------------
+function sendNotification(){
+  let msg=document.getElementById("notify").value;
+  let id=db.ref("notifications").push().key;
+  db.ref("notifications/"+id).set({message:msg});
+}
+
+</script>
+</body>
+</html>
